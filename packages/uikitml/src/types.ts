@@ -1,4 +1,5 @@
-import type { Component, FontWeight, PreferredColorScheme } from "@pmndrs/uikit";
+import type { Component, FontInfoSource, FontWeight, PreferredColorScheme } from "@pmndrs/uikit";
+import type { Texture } from "three";
 import type { z } from "zod";
 
 export type Position = {
@@ -121,6 +122,10 @@ export type InstantiateOptions = {
   componentSets?: ComponentSet[];
   includeHtmlComponentSet?: boolean;
   preferredColorScheme?: PreferredColorScheme;
+  /** Resolve an @font-face source to a pre-generated font or URL. */
+  resolveFontFace?: (source: string, face: UIKitMLFontFace) => FontInfoSource;
+  /** Resolve an image source to a texture owned by the host. */
+  resolveImage?: (source: string) => Texture;
 };
 
 export type UIKitMLErrorCode =

@@ -1,4 +1,4 @@
-import { TTFLoader, type FontFamilies, type FontFamilyWeightMap, type MSDFResult } from "@pmndrs/uikit";
+import { TTFLoader, type FontFamilies, type FontFamilyWeightMap, type FontInfoSource, type MSDFResult } from "@pmndrs/uikit";
 import { z } from "zod";
 import type { RetainedStylesheet, UIKitMLAst, UIKitMLFontFace, UIKitMLNode } from "./types.js";
 
@@ -267,7 +267,10 @@ function collectUsedFontFamilyNames(ast: UIKitMLAst): Set<string> {
   return names;
 }
 
-export function createFontFamilies(fonts: CollectedFonts): FontFamilies {
+export function createFontFamilies(
+  fonts: CollectedFonts,
+  resolveFontFace?: (source: string, face: UIKitMLFontFace) => FontInfoSource,
+): FontFamilies {
   const fontFamilies: FontFamilies = {};
   for (const name of fonts.bundled) {
     const definition = fontFamilyDefinitions[name];
@@ -289,8 +292,11 @@ export function createFontFamilies(fonts: CollectedFonts): FontFamilies {
   for (const fontFace of fonts.ttf) {
     fontFamilies[fontFace.fontFamily] = {
       ...fontFamilies[fontFace.fontFamily],
-      [fontFace.fontWeight]: () =>
-        loadTTF(fontFace.src).then((loaded) => getTTFFont(loaded, fontFace.src)),
+      [fontFace.fontWeight]: resolveFontFace
+        ? resolveFontFace(fontFace.src, fontFace)
+        : /\.ttf(?:[?#]|$)/i.test(fontFace.src)
+          ? () => loadTTF(fontFace.src).then((loaded) => getTTFFont(loaded, fontFace.src))
+          : fontFace.src,
     };
   }
   return fontFamilies;
@@ -299,6 +305,7 @@ export function createFontFamilies(fonts: CollectedFonts): FontFamilies {
 export function addFontFamiliesToProps(
   props: Record<string, unknown>,
   fonts: CollectedFonts,
+  resolveFontFace?: (source: string, face: UIKitMLFontFace) => FontInfoSource,
 ): Record<string, unknown> {
   if (fonts.bundled.length === 0 && fonts.ttf.length === 0) {
     return props;
@@ -308,7 +315,7 @@ export function addFontFamiliesToProps(
     ...props,
     fontFamilies: {
       ...existing,
-      ...createFontFamilies(fonts),
+      ...createFontFamilies(fonts, resolveFontFace),
     },
   };
 }

@@ -230,11 +230,11 @@ function parseFontFace(
   }
 
   const rawSource = parsed.properties.src;
-  const src = typeof rawSource === "string" ? findTTFSource(rawSource) : undefined;
+  const src = typeof rawSource === "string" ? findFontSource(rawSource) : undefined;
   if (src == null) {
     errors.push({
       code: "invalid-stylesheet",
-      message: '@font-face "src" must contain a URL to a .ttf file.',
+      message: '@font-face "src" must contain a URL.',
       range: declarationRanges.get("src") ?? rule.selectorRange,
     });
   }
@@ -264,11 +264,11 @@ function normalizeFontFamily(value: string): string {
   return /^(["'])(.*)\1$/.exec(trimmed)?.[2] ?? trimmed;
 }
 
-function findTTFSource(value: string): string | undefined {
+function findFontSource(value: string): string | undefined {
   const urlPattern = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*))\s*\)/gi;
   for (const match of value.matchAll(urlPattern)) {
     const url = (match[1] ?? match[2] ?? match[3])?.trim();
-    if (url != null && /\.ttf(?:[?#]|$)/i.test(url)) {
+    if (url) {
       return url;
     }
   }

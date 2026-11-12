@@ -304,7 +304,11 @@ function buildAstNode(
     };
   }
 
-  const parsedProps = parseProperties(node.attributes, tagName);
+  // Inline SVG markup owns its SVG attributes; UIKit only receives layout and identity props.
+  const attributes = node.kind === "rawSvg"
+    ? node.attributes.filter(({ name }) => name === "id" || name === "class" || name === "width" || name === "height")
+    : node.attributes;
+  const parsedProps = parseProperties(attributes, tagName);
   const errors = [...parsedProps.errors];
 
   if (tagName === "img" && parsedProps.props.src == null) {

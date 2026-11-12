@@ -14,13 +14,15 @@ export function instantiate(ast: UIKitMLAst, options: InstantiateOptions = {}): 
     setPreferredColorScheme(preferredColorScheme);
   }
   const registry = resolveComponentRegistry(options.componentSets, options.includeHtmlComponentSet);
-  return instantiateNode(ast.root, registry, collectFonts(ast));
+  return instantiateNode(ast.root, registry, collectFonts(ast), options.resolveFontFace, options.resolveImage);
 }
 
 function instantiateNode(
   node: UIKitMLNode,
   registry: ReturnType<typeof resolveComponentRegistry>,
   fonts?: CollectedFonts,
+  resolveFontFace?: InstantiateOptions["resolveFontFace"],
+  resolveImage?: InstantiateOptions["resolveImage"],
 ): Component {
   if (node.kind === "text") {
     return createTextComponent(node.value);
@@ -32,14 +34,17 @@ function instantiateNode(
   }
 
   const props = { ...definition.defaults, ...node.props };
+  if (node.origin?.name === "Image" && typeof props.src === "string" && resolveImage) {
+    props.src = resolveImage(props.src);
+  }
   const component = new definition.component(
-    fonts == null ? props : addFontFamiliesToProps(props, fonts),
+    fonts == null ? props : addFontFamiliesToProps(props, fonts, resolveFontFace),
     node.classList,
   );
 
   if (node.kind === "element") {
     for (const child of node.children) {
-      component.add(instantiateNode(child, registry));
+      component.add(instantiateNode(child, registry, undefined, undefined, resolveImage));
     }
   }
 

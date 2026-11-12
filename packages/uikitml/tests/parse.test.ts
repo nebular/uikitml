@@ -179,6 +179,17 @@ describe("parse", () => {
     }
   });
 
+  it("preserves standard inline SVG attributes and nested paths", () => {
+    const result = parse('<svg viewBox="0 0 24 24" width="24" height="24"><path d="M0 0h24v24H0z" fill="red"/></svg>');
+    expect(result.success).toBe(true);
+    if (!result.success) return;
+    expect(result.ast.root.kind).toBe("rawSvg");
+    if (result.ast.root.kind !== "rawSvg") return;
+    expect(result.ast.root.props.content).toContain('viewBox="0 0 24 24"');
+    expect(result.ast.root.props.content).toContain('<path d="M0 0h24v24H0z" fill="red"/>');
+    expect(result.ast.root.props.width).toBe("24");
+  });
+
   it("supports CSS @font-face declarations for TTF font families", () => {
     const result = parse(`
       <style>
@@ -216,10 +227,19 @@ describe("parse", () => {
     );
   });
 
-  it("rejects invalid TTF @font-face sources and undeclared custom families", () => {
+  it("accepts resource font sources and rejects missing URLs", () => {
+    const resource = parse(`
+      <style>
+        @font-face { font-family: "Brand Sans"; src: url("burger"); }
+      </style>
+      <div font-family="Brand Sans" />
+    `);
+    expect(resource.success).toBe(true);
+    if (resource.success) expect(resource.ast.fontFaces?.[0]?.src).toBe("burger");
+
     const invalidSource = parse(`
       <style>
-        @font-face { font-family: "Brand Sans"; src: url("/fonts/BrandSans.woff2"); }
+        @font-face { font-family: "Brand Sans"; src: local("Brand Sans"); }
       </style>
       <div font-family="Brand Sans" />
     `);
@@ -230,7 +250,7 @@ describe("parse", () => {
         expect.arrayContaining([
           expect.objectContaining({
             code: "invalid-stylesheet",
-            message: '@font-face "src" must contain a URL to a .ttf file.',
+            message: '@font-face "src" must contain a URL.',
           }),
         ]),
       );
@@ -689,6 +709,27 @@ describe("parse", () => {
     expect(three).toContain(
       '"400": () => ttfFont0.then((fontFamilies) => getTTFFont(fontFamilies, "/fonts/BrandSans-Regular.ttf"))',
     );
+  });
+
+  it("resolves a declared font face from a pre-generated font source", () => {
+    const result = parse(`
+      <style>@font-face { font-family: burger; src: url("burger"); }</style>
+      <div font-family="burger">Ready</div>
+    `);
+    expect(result.success).toBe(true);
+    if (!result.success) return;
+
+    const sources: string[] = [];
+    const component = instantiate(result.ast, {
+      resolveFontFace: (source) => {
+        sources.push(source);
+        return "data:application/json,{}";
+      },
+    });
+    expect(sources).toEqual(["burger"]);
+    expect(inputProperties(component).fontFamilies).toMatchObject({
+      burger: {normal: "data:application/json,{}"},
+    });
   });
 
   it("can parse and instantiate without schema validation", () => {
